@@ -1207,6 +1207,27 @@ jobs:
           echo "Disabling GPUEB for MTK kernel 5.10"
           sed -i '/obj-y.*gpueb/d' kernel_workspace/kernel-5.10/drivers/gpu/mediatek/Makefile
 
+      - name: Patch libbpf for Clang compat
+        run: |
+          python3 - <<'PYEOF'
+          import glob, os
+          root = os.environ.get("GITHUB_WORKSPACE", ".")
+          hits = glob.glob(root + "/kernel_workspace/kernel_platform/**/libbpf.c", recursive=True)
+          old = "next_path = strchr(s, ':');"
+          new = "next_path = (char *)strchr(s, ':');"
+          n = 0
+          for f in hits:
+              try:
+                  t = open(f, encoding="utf-8", errors="ignore").read()
+              except Exception as e:
+                  print("skip", f, e)
+                  continue
+              if old in t:
+                  open(f, "w", encoding="utf-8").write(t.replace(old, new))
+                  print("patched:", f)
+                  n += 1
+          print("libbpf_patched:", n)
+          PYEOF
       - name: Build Kernel FAST
         if: ${{ github.event.inputs.FAST_BUILD == 'true' }}
         id: fast_build
